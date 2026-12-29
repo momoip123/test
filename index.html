@@ -49,7 +49,9 @@
       },
       events: {
         onReady: function(event) {
-          event.target.mute();
+          // Try audible autoplay; the WebView may still block sound without a user gesture.
+          event.target.unMute();
+          event.target.setVolume(100);
           event.target.playVideo();
         }
       }
