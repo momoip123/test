@@ -5,86 +5,86 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
-  <title>直播</title>
+  <title>电视直播</title>
   <style>
     * { box-sizing: border-box; }
-    html, body {
-      margin: 0; width: 100%; height: 100%;
-      min-height: 100%; overflow: hidden;
-      background: #000;
-    }
-    body { position: fixed; inset: 0; }
-    .screen {
-      position: absolute; inset: 0;
-      width: 100vw; height: 100vh; height: 100dvh;
-      background: #000; overflow: hidden;
-    }
-    #player, #player iframe {
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      border: 0;
-    }
-    .screen:fullscreen { width: 100vw; height: 100vh; }
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#000; }
+    body { position:fixed; inset:0; }
+    .screen { position:absolute; inset:0; width:100vw; height:100vh; height:100dvh; background:#000; overflow:hidden; }
+    #player, #player iframe, #jadeFrame { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    #jadeFrame { display:none; background:#000; }
+    .menu { position:fixed; z-index:10; top:12px; right:12px; }
+    .menu button { border:1px solid #777; border-radius:8px; padding:10px 14px; color:#fff; background:#222d; font-size:14px; }
+    .choices { display:none; position:absolute; right:0; top:46px; min-width:125px; padding:6px; border-radius:10px; background:#222e; }
+    .choices button { display:block; width:100%; margin:4px 0; text-align:left; }
+    .choices.show { display:block; }
   </style>
 </head>
 <body>
-  <main class="screen" id="screen" aria-label="凤凰卫视直播">
+  <main class="screen" id="screen" aria-label="电视直播">
     <div id="player"></div>
+    <iframe id="jadeFrame" title="翡翠台直播" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
   </main>
+  <div class="menu">
+    <button id="menuBtn" type="button">切换频道 ▾</button>
+    <div class="choices" id="choices">
+      <button type="button" data-channel="phoenix">凤凰卫视</button>
+      <button type="button" data-channel="jade">翡翠台</button>
+    </div>
+  </div>
 <script>
   const VIDEO_ID = "Ry--eMIjYLQ";
+  const JADE_URL = "https://www.mytvsuper.com/tc/live/81/%E7%BF%A1%E7%BF%A0%E5%8F%B0/";
   let livePlayer = null;
+  let currentChannel = "phoenix";
+  const playerBox = document.getElementById("player");
+  const jadeFrame = document.getElementById("jadeFrame");
+  const choices = document.getElementById("choices");
 
-  // If Android WebView forwards hardware volume-key events to the page,
-  // use that physical-key interaction to unmute the YouTube player.
+  document.getElementById("menuBtn").addEventListener("click", () => choices.classList.toggle("show"));
+  document.querySelectorAll("[data-channel]").forEach(button => {
+    button.addEventListener("click", () => {
+      const channel = button.dataset.channel;
+      choices.classList.remove("show");
+      if (channel === currentChannel) return;
+      currentChannel = channel;
+      if (channel === "jade") {
+        if (livePlayer) { try { livePlayer.pauseVideo(); } catch (e) {} }
+        playerBox.style.display = "none";
+        jadeFrame.style.display = "block";
+        jadeFrame.src = JADE_URL;
+      } else {
+        jadeFrame.src = "about:blank";
+        jadeFrame.style.display = "none";
+        playerBox.style.display = "block";
+        if (livePlayer) { try { livePlayer.playVideo(); } catch (e) {} }
+      }
+    });
+  });
+
   function handleVolumeKey(event) {
-    const isVolumeKey = event.key === "AudioVolumeUp" ||
-      event.key === "AudioVolumeDown" || event.key === "VolumeUp" ||
-      event.key === "VolumeDown" || event.keyCode === 174 || event.keyCode === 175;
-    if (!isVolumeKey || !livePlayer) return;
-    try {
-      livePlayer.unMute();
-      livePlayer.setVolume(100);
-      livePlayer.playVideo();
-    } catch (e) {}
+    const isVolumeKey = event.key === "AudioVolumeUp" || event.key === "AudioVolumeDown" ||
+      event.key === "VolumeUp" || event.key === "VolumeDown" || event.keyCode === 174 || event.keyCode === 175;
+    if (!isVolumeKey || !livePlayer || currentChannel !== "phoenix") return;
+    try { livePlayer.unMute(); livePlayer.setVolume(100); livePlayer.playVideo(); } catch (e) {}
   }
   document.addEventListener("keydown", handleVolumeKey, true);
   document.addEventListener("keyup", handleVolumeKey, true);
 
-  // 自动播放默认静音；浏览器/WebView 通常会阻止无用户操作的有声自动播放。
   function onYouTubeIframeAPIReady() {
     new YT.Player("player", {
       videoId: VIDEO_ID,
-      playerVars: {
-        autoplay: 1,
-        mute: 1,
-        playsinline: 1,
-        controls: 1,
-        fs: 1,
-        rel: 0,
-      },
+      playerVars: { autoplay:1, mute:1, playsinline:1, controls:1, fs:1, rel:0 },
       events: {
         onReady: function(event) {
           livePlayer = event.target;
-          // Try audible playback. WebView autoplay policy may still block sound.
           event.target.setVolume(100);
           event.target.unMute();
           event.target.playVideo();
-        },
-        onStateChange: function(event) {
-          // Leave buffering and ad-to-live transitions to YouTube's own player.
-          // Do not reload the video here: that can restart the ad.
-          if (event.data === YT.PlayerState.BUFFERING) {
-            // Intentionally wait for YouTube to resume the stream.
-          }
-        },
-        onError: function(event) {
-          // No automatic reload: reloading may replay the pre-roll ad in the host app.
         }
       }
     });
   }
-
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(tag);
