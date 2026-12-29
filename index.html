@@ -8,25 +8,18 @@
   <title>凤凰卫视资讯台直播</title>
   <style>
     * { box-sizing: border-box; }
-    html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    html, body { margin: 0; min-height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
     body { display: flex; align-items: center; justify-content: center; }
     .player { width: 100%; max-width: 1100px; background: #000; }
     .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
     .title { font-size: 16px; font-weight: 650; }
     .live { color: #ff5252; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
     .screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #111; overflow: hidden; }
-    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    .cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(ellipse at center, #252525, #080808 72%); }
-    .play { border: 0; border-radius: 999px; padding: 14px 28px; color: #111; background: #fff; font-size: 17px; font-weight: 650; cursor: pointer; }
-    .hint { color: #bdbdbd; font-size: 12px; text-align: center; padding: 0 16px; }
-    .bottom { padding: 10px 14px; color: #888; font-size: 12px; text-align: center; }
-    @media (max-width: 600px) {
-      .player { width: 100%; }
-      .top { padding: 10px 12px; }
-      .screen { aspect-ratio: 16 / 9; }
-    }
+    #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #player iframe { width: 100%; height: 100%; border: 0; }
+    .status { padding: 12px 14px; color: #aaa; font-size: 12px; text-align: center; }
+    @media (max-width: 600px) { .top { padding: 10px 12px; } }
     .screen:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; background: #000; }
-    .screen:fullscreen iframe { width: 100%; height: 100%; }
   </style>
 </head>
 <body>
@@ -36,36 +29,51 @@
       <div class="live">● LIVE</div>
     </header>
     <section class="screen" id="screen" aria-label="凤凰卫视直播播放器">
-      <div class="cover" id="cover">
-        <button class="play" id="start">▶ 点击播放</button>
-        <div class="hint">点击后加载直播；播放后可使用播放器的全屏按钮</div>
-      </div>
+      <div id="player"></div>
     </section>
-    <footer class="bottom">直播由 YouTube 提供 · 若无法播放，请检查该直播是否允许嵌入及所在地区的播放权限</footer>
+    <footer class="status" id="status">正在加载直播……首次播放默认静音；如需声音，请使用播放器音量按钮开启。</footer>
   </main>
 <script>
-  const videoId = "Ry--eMIjYLQ";
-  const start = document.getElementById("start");
-  const screen = document.getElementById("screen");
-  const cover = document.getElementById("cover");
+  const VIDEO_ID = "Ry--eMIjYLQ";
+  const statusEl = document.getElementById("status");
 
-  start.addEventListener("click", async () => {
-    cover.remove();
-    const frame = document.createElement("iframe");
-    frame.title = "凤凰卫视资讯台直播";
-    frame.src = "https://www.youtube.com/embed/" + videoId +
-      "?autoplay=1&playsinline=1&controls=1&rel=0";
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    frame.allowFullscreen = true;
-    screen.appendChild(frame);
+  // The player starts automatically, muted. Browsers commonly block
+  // autoplay with sound unless the viewer has interacted with the page.
+  function onYouTubeIframeAPIReady() {
+    new YT.Player("player", {
+      videoId: VIDEO_ID,
+      playerVars: {
+        autoplay: 1,
+        mute: 1,
+        playsinline: 1,
+        controls: 1,
+        rel: 0,
+        vq: "hd1080"
+      },
+      events: {
+        onReady: function(event) {
+          event.target.mute();
+          event.target.playVideo();
+          // Ask YouTube for 1080p when available. YouTube may ignore this
+          // preference or select a lower quality based on the live stream/network.
+          try { event.target.setPlaybackQuality("hd1080"); } catch (e) {}
+          statusEl.textContent = "正在播放（默认静音）。如需声音，请点击播放器音量按钮；画质会按直播源和网络情况自动选择。";
+        },
+        onStateChange: function(event) {
+          if (event.data === YT.PlayerState.PLAYING) {
+            statusEl.textContent = "直播播放中 · 默认静音，可在播放器中开启声音和全屏。";
+          }
+        },
+        onError: function() {
+          statusEl.textContent = "播放失败：该直播可能不允许嵌入，或受到地区/版权限制。";
+        }
+      }
+    });
+  }
 
-    // Fullscreen is best-effort: some mobile browsers only allow fullscreen
-    // for the video element/player itself, not its containing iframe.
-    try {
-      if (screen.requestFullscreen) await screen.requestFullscreen();
-    } catch (_) {}
-  });
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
 </script>
 </body>
 </html>
