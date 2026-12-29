@@ -33,6 +33,23 @@
   </main>
 <script>
   const VIDEO_ID = "Ry--eMIjYLQ";
+  let livePlayer = null;
+
+  // If Android WebView forwards hardware volume-key events to the page,
+  // use that physical-key interaction to unmute the YouTube player.
+  function handleVolumeKey(event) {
+    const isVolumeKey = event.key === "AudioVolumeUp" ||
+      event.key === "AudioVolumeDown" || event.key === "VolumeUp" ||
+      event.key === "VolumeDown" || event.keyCode === 174 || event.keyCode === 175;
+    if (!isVolumeKey || !livePlayer) return;
+    try {
+      livePlayer.unMute();
+      livePlayer.setVolume(100);
+      livePlayer.playVideo();
+    } catch (e) {}
+  }
+  document.addEventListener("keydown", handleVolumeKey, true);
+  document.addEventListener("keyup", handleVolumeKey, true);
 
   // 自动播放默认静音；浏览器/WebView 通常会阻止无用户操作的有声自动播放。
   function onYouTubeIframeAPIReady() {
@@ -49,6 +66,7 @@
       },
       events: {
         onReady: function(event) {
+          livePlayer = event.target;
           // Try audible autoplay; the WebView may still block sound without a user gesture.
           event.target.unMute();
           event.target.setVolume(100);
