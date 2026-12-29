@@ -51,26 +51,6 @@
   document.addEventListener("keydown", handleVolumeKey, true);
   document.addEventListener("keyup", handleVolumeKey, true);
 
-  // Limited recovery: at most two reload attempts, never on ordinary buffering or pause.
-  let recoveryAttempts = 0;
-  let lastRecoveryAt = 0;
-  let recoveryTimer = null;
-  function scheduleRecovery(reason) {
-    const now = Date.now();
-    if (!livePlayer || recoveryTimer || recoveryAttempts >= 2 || now - lastRecoveryAt < 60000) return;
-    recoveryTimer = setTimeout(function() {
-      recoveryTimer = null;
-      recoveryAttempts += 1;
-      lastRecoveryAt = Date.now();
-      try {
-        livePlayer.loadVideoById({ videoId: VIDEO_ID, suggestedQuality: "hd1080" });
-        // Reapply preferred audio settings; autoplay-with-sound may still be blocked by WebView.
-        livePlayer.setVolume(100);
-        livePlayer.unMute();
-      } catch (e) {}
-    }, 5000);
-  }
-
   // 自动播放默认静音；浏览器/WebView 通常会阻止无用户操作的有声自动播放。
   function onYouTubeIframeAPIReady() {
     new YT.Player("player", {
@@ -82,26 +62,24 @@
         controls: 1,
         fs: 1,
         rel: 0,
-        vq: "hd1080"
       },
       events: {
         onReady: function(event) {
           livePlayer = event.target;
-          // Try audible autoplay; the WebView may still block sound without a user gesture.
-          event.target.unMute();
+          // Try audible playback. WebView autoplay policy may still block sound.
           event.target.setVolume(100);
+          event.target.unMute();
           event.target.playVideo();
         },
         onStateChange: function(event) {
-          // Do not interfere with ads, buffering, or a viewer pressing pause.
-          // A live stream that ends unexpectedly gets one delayed restart.
-          if (event.data === YT.PlayerState.ENDED) {
-            scheduleRecovery("stream ended");
+          // Leave buffering and ad-to-live transitions to YouTube's own player.
+          // Do not reload the video here: that can restart the ad.
+          if (event.data === YT.PlayerState.BUFFERING) {
+            // Intentionally wait for YouTube to resume the stream.
           }
         },
         onError: function(event) {
-          // Recover from occasional player/network errors, with a strict retry limit.
-          scheduleRecovery("player error " + event.data);
+          // No automatic reload: reloading may replay the pre-roll ad in the host app.
         }
       }
     });
