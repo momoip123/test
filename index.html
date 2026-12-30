@@ -23,46 +23,11 @@
 <body>
   <main class="screen" id="screen" aria-label="电视直播">
     <div id="player"></div>
-    <iframe id="jadeFrame" title="翡翠台直播" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
   </main>
-  <div class="menu">
-    <button id="menuBtn" type="button">切换频道 ▾</button>
-    <div class="choices" id="choices">
-      <button type="button" data-channel="phoenix">凤凰卫视</button>
-      <button type="button" data-channel="jade">翡翠台</button>
-    </div>
-  </div>
 <script>
   const VIDEO_ID = "Ry--eMIjYLQ";
-  const JADE_URL = "https://www.mytvsuper.com/tc/live/81/%E7%BF%A1%E7%BF%A0%E5%8F%B0/";
   let livePlayer = null;
-  let currentChannel = "phoenix";
   const playerBox = document.getElementById("player");
-  const jadeFrame = document.getElementById("jadeFrame");
-  const choices = document.getElementById("choices");
-
-  document.getElementById("menuBtn").addEventListener("click", () => choices.classList.toggle("show"));
-  document.querySelectorAll("[data-channel]").forEach(button => {
-    button.addEventListener("click", () => {
-      const channel = button.dataset.channel;
-      choices.classList.remove("show");
-      if (channel === currentChannel) return;
-      currentChannel = channel;
-      if (channel === "jade") {
-        if (livePlayer) { try { livePlayer.pauseVideo(); } catch (e) {} }
-        playerBox.style.display = "none";
-        jadeFrame.style.display = "block";
-        document.querySelector(".menu").style.display = "none";
-        jadeFrame.src = JADE_URL;
-      } else {
-        jadeFrame.src = "about:blank";
-        jadeFrame.style.display = "none";
-        document.querySelector(".menu").style.display = "block";
-        playerBox.style.display = "block";
-        if (livePlayer) { try { livePlayer.playVideo(); } catch (e) {} }
-      }
-    });
-  });
 
   function handleVolumeKey(event) {
     const isVolumeKey = event.key === "AudioVolumeUp" || event.key === "AudioVolumeDown" ||
