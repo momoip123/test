@@ -52,10 +52,12 @@
         if (livePlayer) { try { livePlayer.pauseVideo(); } catch (e) {} }
         playerBox.style.display = "none";
         jadeFrame.style.display = "block";
+        document.querySelector(".menu").style.display = "none";
         jadeFrame.src = JADE_URL;
       } else {
         jadeFrame.src = "about:blank";
         jadeFrame.style.display = "none";
+        document.querySelector(".menu").style.display = "block";
         playerBox.style.display = "block";
         if (livePlayer) { try { livePlayer.playVideo(); } catch (e) {} }
       }
