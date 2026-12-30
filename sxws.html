@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<title>山西卫视 · 直播播放器</title>
+<style>
+  /* SECTION: reset */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0b0b0b; color: #eaeaea; }
+  body { font: 15px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+  /* SECTION: layout */
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px clamp(12px, 3vw, 24px) 40px; }
+  .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+  .head h1 { margin: 0; font-size: clamp(19px, 4.5vw, 24px); font-weight: 650; }
+  .head .badge { font-size: 12px; color: #9ecbff; border: 1px solid #2f4a68; border-radius: 999px; padding: 2px 9px; }
+
+  /* SECTION: player */
+  .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+  .stage video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+  .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; transition: opacity .3s; }
+  .cover.gone { opacity: 0; pointer-events: none; }
+  .mask {
+    position: absolute; inset: 0; display: grid; place-items: center; gap: 8px;
+    text-align: center; padding: 16px;
+  }
+  .mask .msg { font-size: 14px; color: #cfcfcf; max-width: 90%; }
+  .btn {
+    appearance: none; border: 0; cursor: pointer; color: #fff; background: rgba(255,255,255,.14);
+    border-radius: 999px; padding: 11px 20px; font-size: 15px; min-height: 44px;
+  }
+  .btn.primary { background: #1f6feb; }
+  .btn:active { transform: translateY(1px); }
+  .hide { display: none !important; }
+
+  /* SECTION: toolbar */
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+  .bar .btn { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; }
+  .status { margin: 8px 0 0; font-size: 13px; color: #8f8f8f; min-height: 20px; word-break: break-all; }
+  .status.err { color: #ff9f9f; }
+
+  /* SECTION: info panel */
+  .panel { margin-top: 22px; border-top: 1px solid #232323; padding-top: 16px; }
+  .panel h2 { font-size: 16px; margin: 0 0 10px; font-weight: 620; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: #8f8f8f; margin-bottom: 5px; }
+  .field .row { display: flex; gap: 8px; align-items: stretch; }
+  textarea, input.txt {
+    flex: 1 1 160px; min-width: 0; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    color: #d6e4ff; background: #13171d; border: 1px solid #262c36; border-radius: 8px; padding: 9px 10px;
+  }
+  textarea { width: 100%; min-height: 92px; resize: vertical; }
+  .field .row .btn { flex: 0 0 auto; min-height: 40px; padding: 0 14px; font-size: 13px; }
+  .note { font-size: 12.5px; color: #8a8a8a; margin: 14px 0 0; }
+  .note b { color: #c9c9c9; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- SECTION: header -->
+  <div class="head">
+    <h1 id="chTitle">山西卫视</h1>
+    <span class="badge">HLS 直连播放</span>
+  </div>
+
+  <!-- SECTION: video stage -->
+  <div class="stage" id="stage">
+    <video id="video" playsinline webkit-playsinline muted autoplay preload="auto"></video>
+    <img class="cover" id="cover" alt="" data-image="https://imagehhsitehttps.sxrtv.com/images/2023/4/27/20234271682583861470_33_s.png">
+    <div class="mask" id="mask">
+      <div class="btn primary hide" id="playBtn" role="button" tabindex="0">点击播放</div>
+      <div class="msg" id="maskMsg">正在加载直播…</div>
+    </div>
+  </div>
+
+  <!-- SECTION: toolbar -->
+  <div class="bar">
+    <button class="btn" id="soundBtn" type="button">开启声音</button>
+    <button class="btn" id="reloadBtn" type="button">重新取流</button>
+    <button class="btn" id="fsBtn" type="button">全屏</button>
+  </div>
+  <p class="status" id="status">初始化中…</p>
+
+  <!-- SECTION: embed code panel -->
+  <div class="panel">
+    <h2>可复制的代码</h2>
+
+    <div class="field">
+      <label>① 直接 iframe 嵌入官方直播页（零依赖，但带官方页头尾）</label>
+      <div class="row">
+        <textarea id="codeIframe" readonly></textarea>
+        <button class="btn" data-copy="codeIframe" type="button">复制</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>② 当前 m3u8 直链（写进 video 标签即可，token 会轮换，仅适合临时用）</label>
+      <div class="row">
+        <input class="txt" id="codeM3u8" readonly value="">
+        <button class="btn" data-copy="codeM3u8" type="button">复制</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>③ 取流接口（换台只需改 channelid，长期用推荐这个）</label>
+      <div class="row">
+        <input class="txt" id="codeApi" readonly value="">
+        <button class="btn" data-copy="codeApi" type="button">复制</button>
+      </div>
+    </div>
+
+    <p class="note">
+      <b>说明：</b>本页面通过官方公开接口按 channelid 动态换取 m3u8，并每 5 分钟自动刷新一次，避免播放地址里的 token 过期。
+      接口与切片服务器的 Access-Control-Allow-Origin 均为 *，因此可跨域嵌入其他站点。
+      该接口无鉴权，属于对方站点的公开资源，长期或大范围分发建议先取得山西卫视 / 黄河Plus 的授权，对方随时可能加上 token 或 Referer 校验。
+    </p>
+  </div>
+</div>
+
+<script>
+  /* SECTION: config */
+  var CFG = {
+    apiUrl: 'https://dyhhplus.sxrtv.com/apiv4.6/api/m3u8_notoken',
+    channelid: 'q8RVWgs',   // 山西卫视的直播频道 ID（页面里 .td-liveid）
+    site: '53',             // 站点 ID（config.js 里的 siteId）
+    pageTitle: '山西卫视',
+    refreshMs: 5 * 60 * 1000,
+    cdnList: [
+      'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js',
+      'https://unpkg.com/hls.js@1.5.17/dist/hls.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js'
+    ]
+  };
+
+  /* SECTION: dom refs */
+  var stage = document.getElementById('stage');
+  var video = document.getElementById('video');
+  var cover = document.getElementById('cover');
+  var mask = document.getElementById('mask');
+  var maskMsg = document.getElementById('maskMsg');
+  var playBtn = document.getElementById('playBtn');
+  var statusEl = document.getElementById('status');
+  var soundBtn = document.getElementById('soundBtn');
+  var userWantsPlay = true;   // v2：进入即自动播放
+  var userGesture = false;    // 用户是否已有过交互（有则允许有声播放）
+  var currentUrl = '';
+  var hls = null;
+  var refreshTimer = null;
+  var retryTimer = null;
+
+  cover.src = cover.dataset.image;
+  document.getElementById('chTitle').textContent = CFG.pageTitle;
+  document.title = CFG.pageTitle + ' · 直播播放器';
+
+  function setStatus(text, isErr) {
+    statusEl.textContent = text;
+    statusEl.className = isErr ? 'status err' : 'status';
+  }
+  function setMask(show, text) {
+    mask.classList.toggle('hide', !show);
+    if (text) maskMsg.textContent = text;
+  }
+
+  /* SECTION: embed code fill（静态文本，用 value 赋值避免转义问题）*/
+  document.getElementById('codeIframe').value =
+    '<iframe src="https://apphhplushttps.sxrtv.com/television/live_wap_650.html"\n' +
+    '        width="100%" height="420" scrolling="no" frameborder="0"\n' +
+    '        allow="autoplay; fullscreen; encrypted-media" allowfullscreen\n' +
+    '        style="max-width:900px;border:0;display:block;margin:0 auto"></iframe>';
+  document.getElementById('codeApi').value = CFG.apiUrl + '?channelid=' + CFG.channelid + '&site=' + CFG.site;
+
+  /* SECTION: hls.js loader（按顺序尝试多个 CDN）*/
+  function loadHlsLib(i, done) {
+    i = i || 0;
+    if (window.Hls) { done(true); return; }
+    if (i >= CFG.cdnList.length) { done(false); return; }
+    var s = document.createElement('script');
+    s.src = CFG.cdnList[i];
+    s.onload = function () { done(!!window.Hls); };
+    s.onerror = function () { loadHlsLib(i + 1, done); };
+    document.head.appendChild(s);
+  }
+
+  function nativeHls() {
+    return video.canPlayType('application/vnd.apple.mpegurl') !== '' ||
+           video.canPlayType('application/x-mpegURL') !== '';
+  }
+
+  /* SECTION: attach stream */
+  function attach(url) {
+    currentUrl = url;
+    document.getElementById('codeM3u8').value = url;
+
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+
+    if (nativeHls() && !window.Hls) {
+      video.src = url;                      // Safari / iOS 走原生 HLS
+      video.load();
+      tryPlay();
+      return;
+    }
+
+    loadHlsLib(0, function (ok) {
+      if (!ok || !window.Hls) {
+        if (nativeHls()) { video.src = url; video.load(); tryPlay(); return; }
+        setStatus('HLS 播放库加载失败（三个 CDN 都不通），请检查网络或使用上方的 iframe 方案。', true);
+        setMask(true, '播放库加载失败');
+        return;
+      }
+      hls = new window.Hls({
+        liveSyncDurationCount: 3,
+        manifestLoadingTimeOut: 12000,
+        manifestLoadingMaxRetry: 2,
+        fragLoadingMaxRetry: 4
+      });
+      hls.on(window.Hls.Events.ERROR, function (ev, data) {
+        if (!data.fatal) return;
+        setStatus('播放出错：' + data.type + ' / ' + data.details + '，正在重新取流…', true);
+        scheduleRetry(3000);
+      });
+      hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
+        setStatus('已连接直播流，正在起播…');
+        tryPlay();
+      });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+    });
+  }
+
+  /* SECTION: fetch stream url */
+  function fetchStream(reason) {
+    setStatus('正在获取直播地址（' + reason + '）…');
+    var url = CFG.apiUrl + '?channelid=' + encodeURIComponent(CFG.channelid) + '&site=' + encodeURIComponent(CFG.site);
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+
+    fetch(url, { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        clearTimeout(timer);
+        if (res && res.code == 200 && res.data && res.data.address) {
+          setStatus('取流成功：' + res.data.address);
+          attach(res.data.address);
+        } else {
+          var m = (res && (res.msg || res.message)) || '接口未返回地址';
+          setStatus('取流失败：' + m + '（可能未在推流时段）', true);
+          setMask(true, m);
+          scheduleRetry(15000);
+        }
+      })
+      .catch(function (e) {
+        clearTimeout(timer);
+        setStatus('取流请求失败：' + (e && e.message ? e.message : '网络错误或被拦截'), true);
+        setMask(true, '取流失败，正在重试');
+        scheduleRetry(10000);
+      });
+  }
+
+  function scheduleRetry(ms) {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(function () { fetchStream('自动重试'); }, ms);
+  }
+
+  /* SECTION: play control（v2：静音自动播放优先，被拦才回落到按钮）*/
+  function tryPlay() {
+    video.muted = !userGesture;   // 没有过交互就静音起播；已有过交互则保持有声
+    var p = video.play();
+    if (p && p.then) {
+      p.then(function () {
+        setMask(false);
+        playBtn.classList.add('hide');
+        cover.classList.add('gone');
+        syncSoundBtn();
+        setStatus('已自动播放（静音中，点击页面任意处或按钮开启声音）');
+      }).catch(function () {
+        // 浏览器连静音自动播放也不允许：显示按钮让用户点一次
+        setMask(true, '浏览器阻止了自动播放，点一下继续');
+        playBtn.classList.remove('hide');
+      });
+    } else {
+      setMask(false);
+      cover.classList.add('gone');
+    }
+  }
+
+  function syncSoundBtn() {
+    soundBtn.textContent = video.muted ? '开启声音' : '静音';
+  }
+
+  /* 用户第一次点击/触摸/按键时自动开声音 */
+  function unmuteByGesture(e) {
+    if (e.target && e.target.closest && e.target.closest('#soundBtn')) return;
+    userGesture = true;
+    if (!video.muted) return;
+    video.muted = false;
+    syncSoundBtn();
+    if (video.paused) tryPlay();
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, unmuteByGesture, { passive: true });
+  });
+
+  video.addEventListener('playing', function () {
+    setMask(false);
+    playBtn.classList.add('hide');
+    cover.classList.add('gone');
+    syncSoundBtn();
+    setStatus(video.muted ? '已自动播放（静音中，点击页面任意处开启声音）' : '正在播放');
+  });
+  video.addEventListener('waiting', function () { setStatus('缓冲中…'); });
+  video.addEventListener('stalled', function () { setStatus('数据中断，尝试恢复…'); scheduleRetry(5000); });
+
+  function startNow() {
+    userWantsPlay = true;
+    userGesture = true;
+    if (currentUrl) { tryPlay(); } else { fetchStream('手动触发'); }
+  }
+  playBtn.addEventListener('click', startNow);
+  playBtn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startNow(); }
+  });
+
+  soundBtn.addEventListener('click', function () {
+    userGesture = true;
+    video.muted = !video.muted;
+    syncSoundBtn();
+    if (!video.muted && video.paused) tryPlay();
+  });
+
+  document.getElementById('reloadBtn').addEventListener('click', function () { fetchStream('手动刷新'); });
+
+  /* SECTION: fullscreen（含 webkit 兜底）*/
+  document.getElementById('fsBtn').addEventListener('click', function () {
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      var ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) { try { ex.call(document); } catch (e) {} }
+      return;
+    }
+    var fn = stage.requestFullscreen || stage.webkitRequestFullscreen;
+    if (!fn) fn = video.webkitEnterFullscreen;   // iOS 只允许 video 元素全屏
+    if (fn) { try { var p = fn.call(fn === video.webkitEnterFullscreen ? video : stage); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
+    else setStatus('当前浏览器不支持网页全屏。', true);
+  });
+
+  /* SECTION: copy buttons */
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = document.getElementById(btn.dataset.copy);
+      var txt = box.value;
+      if (!txt) return;
+      function fallback() {
+        box.removeAttribute('readonly'); box.select(); box.setSelectionRange(0, txt.length);
+        try { document.execCommand('copy'); } catch (e) {}
+        box.setAttribute('readonly', 'readonly');
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { flash(btn, '已复制'); }, fallback);
+      } else { fallback(); flash(btn, '已复制'); }
+    });
+  });
+  function flash(btn, text) {
+    var old = btn.textContent;
+    btn.textContent = text;
+    setTimeout(function () { btn.textContent = old; }, 1400);
+  }
+
+  /* SECTION: boot */
+  fetchStream('页面加载');
+  refreshTimer = setInterval(function () {
+    if (currentUrl) fetchStream('定时刷新 token');
+  }, CFG.refreshMs);
+</script>
+</body>
+</html>
