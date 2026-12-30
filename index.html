@@ -2,59 +2,89 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#000000">
-  <title>电视直播</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>凤凰中文 · 直播</title>
   <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #08111f;
+      color: #edf4ff;
+    }
     * { box-sizing: border-box; }
-    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#000; }
-    body { position:fixed; inset:0; }
-    .screen { position:absolute; inset:0; width:100vw; height:100vh; height:100dvh; background:#000; overflow:hidden; }
-    #player, #player iframe, #jadeFrame { position:absolute; inset:0; width:100%; height:100%; border:0; }
-    #jadeFrame { display:none; background:#000; }
-    .menu { position:fixed; z-index:10; top:12px; right:12px; }
-    .menu button { border:1px solid #777; border-radius:8px; padding:10px 14px; color:#fff; background:#222d; font-size:14px; }
-    .choices { display:none; position:absolute; right:0; top:46px; min-width:125px; padding:6px; border-radius:10px; background:#222e; }
-    .choices button { display:block; width:100%; margin:4px 0; text-align:left; }
-    .choices.show { display:block; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 15% 0%, #19345c 0, transparent 38%), #08111f;
+    }
+    .page { width: min(1400px, 100%); margin: 0 auto; padding: 28px 20px 40px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #e53935; font-weight: 800; }
+    h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); letter-spacing: .02em; }
+    .status { color: #8fd7a5; font-size: 14px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; }
+    .card { overflow: hidden; border: 1px solid rgba(181, 210, 255, .16); border-radius: 18px; background: rgba(15, 29, 51, .84); box-shadow: 0 18px 60px rgba(0,0,0,.25); }
+    .video { aspect-ratio: 16 / 9; background: #000; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+    .info { padding: 18px 20px; }
+    .info h2 { margin: 0 0 8px; font-size: 19px; }
+    .info p { margin: 0; color: #a9b9d0; line-height: 1.65; font-size: 14px; }
+    .chat { min-height: 560px; }
+    .chat iframe { min-height: 560px; }
+    footer { margin-top: 18px; color: #71839d; font-size: 13px; }
+    @media (max-width: 900px) {
+      .page { padding: 18px 12px 28px; }
+      .layout { grid-template-columns: 1fr; }
+      .chat, .chat iframe { min-height: 440px; }
+      header { align-items: flex-start; flex-direction: column; gap: 8px; }
+    }
   </style>
 </head>
 <body>
-  <main class="screen" id="screen" aria-label="电视直播">
-    <div id="player"></div>
+  <main class="page">
+    <header>
+      <div class="brand">
+        <div class="mark">凤</div>
+        <div>
+          <h1>凤凰中文</h1>
+          <div class="status">● 正在直播</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="layout">
+      <article class="card">
+        <div class="video">
+          <iframe
+            src="https://www.youtube.com/embed/Ry--eMIjYLQ?autoplay=1&mute=1&playsinline=1&rel=0"
+            title="凤凰中文直播"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowfullscreen>
+          </iframe>
+        </div>
+        <div class="info">
+          <h2>凤凰中文直播</h2>
+          <p>直播画面由 YouTube 提供。若浏览器阻止自动播放，请点击播放器中的播放按钮。</p>
+        </div>
+      </article>
+
+      <aside class="card chat">
+        <iframe
+          id="chat-frame"
+          title="直播聊天室"
+          loading="lazy">
+        </iframe>
+      </aside>
+    </section>
+
+    <footer>提示：嵌入播放器需要访问 YouTube，且直播发布者必须允许外部嵌入。</footer>
   </main>
-<script>
-  const VIDEO_ID = "Ry--eMIjYLQ";
-  let livePlayer = null;
-  const playerBox = document.getElementById("player");
-
-  function handleVolumeKey(event) {
-    const isVolumeKey = event.key === "AudioVolumeUp" || event.key === "AudioVolumeDown" ||
-      event.key === "VolumeUp" || event.key === "VolumeDown" || event.keyCode === 174 || event.keyCode === 175;
-    if (!isVolumeKey || !livePlayer || currentChannel !== "phoenix") return;
-    try { livePlayer.unMute(); livePlayer.setVolume(100); livePlayer.playVideo(); } catch (e) {}
-  }
-  document.addEventListener("keydown", handleVolumeKey, true);
-  document.addEventListener("keyup", handleVolumeKey, true);
-
-  function onYouTubeIframeAPIReady() {
-    new YT.Player("player", {
-      videoId: VIDEO_ID,
-      playerVars: { autoplay:1, mute:1, playsinline:1, controls:1, fs:1, rel:0 },
-      events: {
-        onReady: function(event) {
-          livePlayer = event.target;
-          event.target.setVolume(100);
-          event.target.unMute();
-          event.target.playVideo();
-        }
-      }
-    });
-  }
-  const tag = document.createElement("script");
-  tag.src = "https://www.youtube.com/iframe_api";
-  document.head.appendChild(tag);
-</script>
+  <script>
+    const chat = document.getElementById('chat-frame');
+    const domain = location.hostname || 'localhost';
+    chat.src = 'https://www.youtube.com/live_chat?v=Ry--eMIjYLQ&embed_domain=' + encodeURIComponent(domain);
+  </script>
 </body>
 </html>
