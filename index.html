@@ -14,7 +14,7 @@
       font: 600 18px/1.4 system-ui, sans-serif;
     }
     #start span { padding: 14px 22px; border-radius: 999px; background: rgba(0, 0, 0, .72); }
-    #start.hidden { display: none; }
+    #start, #start.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -47,7 +47,7 @@
       player = new YT.Player('player', {
         videoId,
         playerVars: {
-          autoplay: 0,
+          autoplay: 1,
           mute: 1,
           playsinline: 1,
           controls: 1,
@@ -56,7 +56,10 @@
           vq: 'highres'
         },
         events: {
-          onReady: event => event.target.setPlaybackQuality('highres'),
+          onReady: event => {
+            event.target.setPlaybackQuality('highres');
+            event.target.playVideo();
+          },
           onStateChange: event => {
             if (event.data === YT.PlayerState.PLAYING) player.setPlaybackQuality('highres');
           }
